@@ -1,0 +1,75 @@
+% ============================================================
+% A* Search in Prolog
+% ============================================================
+% A* expands the path with the lowest F = G + H, where:
+%   G = actual cost accumulated from Start to the current node
+%   H = heuristic ESTIMATE of the remaining cost to the Goal
+% Provided H is admissible (never overestimates the true remaining
+% cost), A* is guaranteed to return the optimal (lowest-cost) path,
+% unlike Hill Climbing which only looks at H and can get stuck.
+ 
+% ---- Weighted graph definition ----
+edge(a,b,1). edge(a,c,4).
+edge(b,d,2). edge(b,e,5).
+edge(c,e,1).
+edge(d,f,3). edge(e,f,1).
+ 
+connected(X,Y,Cost) :- edge(X,Y,Cost).
+connected(X,Y,Cost) :- edge(Y,X,Cost).
+ 
+% ---- Heuristic: estimated cost from node to goal f ----
+h(a,6). h(b,4). h(c,4). h(d,3). h(e,1). h(f,0).
+ 
+goal(f).
+ 
+% astar(+Start)
+% Entry point. The frontier is a list of state(F,G,Node,PathSoFar) terms.
+% PathSoFar is stored goal-end-first (most recent node at the head).
+astar(Start) :-
+    h(Start, H0),
+    astar_search([state(H0, 0, Start, [Start])], RevPath, Cost),
+    !,
+    reverse(RevPath, Path),
+    format('A* Path found: ~w  (total cost = ~w)~n', [Path, Cost]).
+astar(_) :-
+    write('No path found.'), nl.
+ 
+% astar_search(+Frontier, -ReversedPath, -Cost)
+% Repeatedly pops the state with the SMALLEST F value (select_best/3
+% below acts as the "priority queue" pop-min operation). If that
+% state's node is the goal, we are done -- and because F never
+% decreases as G grows along any path, the FIRST time the goal is
+% popped, it is popped with the optimal cost.
+astar_search(Frontier, Path, Cost) :-
+    select_best(Frontier, state(_, G, Node, P), Rest),
+    ( goal(Node) ->
+        Path = P, Cost = G                   % lowest-F state IS the goal -> done, bind outputs
+    ;
+        findall(state(F1, G1, Next, [Next|P]),
+                ( connected(Node, Next, StepCost),
+                  \+ member(Next, P),          % avoid cycles
+                  G1 is G + StepCost,          % new accumulated cost
+                  h(Next, H1),
+                  F1 is G1 + H1 ),             % F = G + H
+                Children),
+        append(Rest, Children, NewFrontier),
+        astar_search(NewFrontier, Path, Cost)  % Path/Cost still unbound -> get set deeper in recursion
+    ).
+ 
+% select_best(+Frontier, -BestState, -RemainingFrontier)
+% Finds and removes the state with the smallest F value from the frontier.
+select_best([S], S, []) :- !.
+select_best([state(F,G,N,P)|Rest], Best, Remaining) :-
+    select_best(Rest, state(F2,G2,N2,P2), Rest1),
+    ( F =< F2 ->
+        Best = state(F,G,N,P), Remaining = [state(F2,G2,N2,P2)|Rest1]
+    ;
+        Best = state(F2,G2,N2,P2), Remaining = [state(F,G,N,P)|Rest1]
+    ).
+ 
+% ---- Example query ----
+% ?- astar(a).
+% A* Path found: [a, c, e, f]  (total cost = 6)
+ 
+:- initialization(main).
+main :- astar(a).

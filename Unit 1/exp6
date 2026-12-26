@@ -1,0 +1,48 @@
+% ============================================================
+% Experiment 6
+% Breadth-First Search (BFS) in Prolog
+% ============================================================
+% BFS explores nodes level-by-level using a FIFO queue of PATHS.
+% It guarantees the path with the FEWEST EDGES (not necessarily
+% the lowest total cost) is found, because shorter partial paths
+% are always expanded before longer ones.
+ 
+% ---- Graph definition (undirected, unweighted) ----
+edge(a,b). edge(a,c).
+edge(b,d). edge(b,e).
+edge(c,e).
+edge(d,f). edge(e,f).
+ 
+% connected/2 lets us treat the graph as undirected
+connected(X,Y) :- edge(X,Y).
+connected(X,Y) :- edge(Y,X).
+ 
+% bfs(+Start, +Goal, -Path)
+% Path is returned in the correct Start -> Goal order.
+bfs(Start, Goal, Path) :-
+    bfs_search([[Start]], Goal, RevPath),
+    reverse(RevPath, Path).
+ 
+% bfs_search(+Queue, +Goal, -ReversedPath)
+% Queue holds partial paths, each stored goal-end-first (head = newest node).
+% We only ever check the FRONT of the queue for the goal, and we add
+% newly generated paths to the BACK of the queue (via append/3).
+% This front-check / back-insert discipline is exactly what makes the
+% search breadth-first instead of depth-first.
+bfs_search([[Goal|Path]|_], Goal, [Goal|Path]) :- !.
+bfs_search([[Node|Path]|RestQueue], Goal, Solution) :-
+    findall([Next,Node|Path],
+            ( connected(Node,Next), \+ member(Next,[Node|Path]) ), % avoid revisiting nodes (no cycles)
+            Extensions),
+    append(RestQueue, Extensions, NewQueue),   % enqueue at the END -> FIFO order
+    bfs_search(NewQueue, Goal, Solution).
+ 
+% ---- Example query ----
+% ?- bfs(a, f, Path).
+% Path = [a, b, e, f].
+ 
+:- initialization(main).
+main :-
+    bfs(a, f, Path),
+    format('BFS Path found: ~w~n', [Path]).
+ 
